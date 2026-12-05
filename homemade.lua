@@ -507,7 +507,7 @@ function M.setup(opts)
   rex.action{
     name = PREFIX .. "link",
     title = TITLE .. "Add a VM to Rex",
-    description = "Add a VM to Rex's hosts on this Mac (homemade link rex).",
+    description = "Save a VM to Rex's hosts on this Mac (homemade link rex) and show the address to add in the Rex app.",
     category = CAT,
     keywords = "host link",
     args = { vm = "string?" },
@@ -515,9 +515,17 @@ function M.setup(opts)
       local m = args.vm and lookup(args.vm)
         or pick_machine("Add a VM to Rex", machines(false), "you have no VMs yet.")
       if not m then return end
-      local r, err = rex.exec({ bin(), "link", "rex", m.id, "--no-input" }, { timeout = 60 })
-      if not r or not r.ok then error(why(r, err), 0) end
-      return { vm = m.id, name = m.name, said = trim(r.stdout) }
+      local j = hm({ "link", "rex", m.id }, 60)
+      -- link saves the VM to the Rex server's host list. The Rex app keeps its own list, which
+      -- only its Add Remote Host… button fills, so show the address to paste there.
+      if j.address then
+        rex.ui.input{
+          title = "Now add it in the Rex app: click Add Remote Host… (the globe button at the bottom of the sidebar) and paste this address",
+          value = j.address,
+          confirm = "Done",
+        }
+      end
+      return { vm = m.id, name = m.name, address = j.address, next = j.next }
     end,
   }
 

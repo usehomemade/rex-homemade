@@ -29,7 +29,7 @@ Each title starts with "Homemade (<label>)", where the label is the name of the 
 | Homemade: Sleep a VM | Lists the running VMs and puts the one you pick to sleep. It keeps its memory and disk. |
 | Homemade: New VM | Lists your projects, creates a VM from the one you pick and opens it. |
 | Homemade: New Sandbox | Creates a sandbox (deleted after an hour) and opens it. |
-| Homemade: Add a VM to Rex | Runs `homemade link rex <vm>`, so the VM shows up in Rex's hosts on this Mac. |
+| Homemade: Add a VM to Rex | Runs `homemade link rex <vm>`, which saves the VM to Rex's hosts on this Mac (for `rex -S`), then shows the VM's `ssh://` address. The Rex app keeps its own list of hosts, so add that address there with Add Remote Host… (the globe button at the bottom of the sidebar). |
 
 The list covers every team you belong to, with running VMs at the top.
 
