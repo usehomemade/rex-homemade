@@ -32,8 +32,8 @@ The list covers every team you belong to, with running VMs at the top.
 Scripts can skip the list by naming the VM:
 
 ```sh
-rex do homemade_open vm=aw74je3fxfjbehpw
-rex do homemade_sleep vm=aw74je3fxfjbehpw
+rex do homemade_open vm=abc123vmid
+rex do homemade_sleep vm=abc123vmid
 ```
 
 ## Configure
