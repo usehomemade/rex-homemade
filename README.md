@@ -59,7 +59,7 @@ The Rex server on a Mac has a short PATH, so the plugin looks for the CLI in `~/
 
 ## From your phone
 
-Rex runs this file on the Mac that runs your Rex server. When the iPhone app is connected to that Mac and you're in one of its sessions, the Homemade actions show up in the phone's palette too. The Mac runs the CLI and the SSH session, and the phone shows the tab. Nothing needs to be installed on the phone.
+Rex runs this file on the Mac that runs your Rex server. When the iPhone app is connected to that Mac and you're in one of its sessions, the Homemade actions show up in the phone's palette too. The Mac runs the CLI and the SSH session, and the phone shows the tab. Nothing needs to be installed on the phone. If you run an action from the session list, outside any session, the plugin opens a new session named after the VM.
 
 ## How it works
 

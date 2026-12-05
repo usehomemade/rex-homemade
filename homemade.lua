@@ -257,6 +257,8 @@ function M.setup(opts)
   end
 
   -- Open a tab (or split) on this Mac that waits for the VM, then SSHes in.
+  -- From a phone's session list there is no session yet, so then it makes a
+  -- new session named after the VM.
   local function open_terminal(ctx, m)
     if ctx.server then
       error("Homemade: open a session on the Mac that runs the plugin, then try again. "
@@ -267,16 +269,28 @@ function M.setup(opts)
       label = m.name,
       options = { shell = "none", command = { "/bin/sh", "-c", OPEN_SCRIPT, "homemade-open", bin(), m.id, m.name } },
     }
+    local layout = { block = block }
     local r, err
-    if cfg.open_in == "split" and ctx.block_id then
+    if not ctx.session_id then
+      local s
+      s, err = rex.call("session.create", {
+        label = m.name,
+        initial_windows = { { window_label = m.name, layout = layout } },
+      })
+      if s then
+        local w = s.initial_windows and s.initial_windows[1] or {}
+        r = { session_id = s.session_id, window_id = w.window_id, block_ids = w.block_ids }
+      end
+    elseif cfg.open_in == "split" and ctx.block_id then
       r, err = rex.session.new_split{
-        anchor_id = ctx.block_id, direction = "horizontal", side = "after", focus = true,
-        layout = { block = block },
+        session_id = ctx.session_id, anchor_id = ctx.block_id,
+        direction = "horizontal", side = "after", focus = true, layout = layout,
       }
     else
-      r, err = rex.session.new_window{ window_label = m.name, layout = { block = block } }
+      r, err = rex.session.new_window{ session_id = ctx.session_id, window_label = m.name, layout = layout }
     end
-    if err then error("Homemade: couldn't open a tab: " .. tostring(err), 0) end
+    if err or not r then error("Homemade: couldn't open a tab: " .. tostring(err), 0) end
+    r.session_id = r.session_id or ctx.session_id
     return r
   end
 
@@ -297,7 +311,7 @@ function M.setup(opts)
       if not m then return end
       wake(m)
       local r = open_terminal(ctx, m)
-      return { vm = m.id, window_id = r.window_id, block_ids = r.block_ids }
+      return { vm = m.id, session_id = r.session_id, window_id = r.window_id, block_ids = r.block_ids }
     end,
   }
 
@@ -377,7 +391,7 @@ function M.setup(opts)
       local v = hm(cmd, 120).vm or {}
       if not v.id then error("Homemade: the VM was created but the CLI gave no id.", 0) end
       local r = open_terminal(ctx, { id = v.id, name = v.name or v.slug or v.id, state = v.state })
-      return { vm = v.id, name = v.name, window_id = r.window_id, block_ids = r.block_ids }
+      return { vm = v.id, name = v.name, session_id = r.session_id, window_id = r.window_id, block_ids = r.block_ids }
     end,
   }
 
@@ -413,7 +427,7 @@ function M.setup(opts)
       s = s.sandbox or s
       if not s.id then error("Homemade: the sandbox was created but the CLI gave no id.", 0) end
       local r = open_terminal(ctx, { id = s.id, name = "sandbox " .. s.id, sandbox = true, state = s.state })
-      return { sandbox = s.id, window_id = r.window_id, block_ids = r.block_ids }
+      return { sandbox = s.id, session_id = r.session_id, window_id = r.window_id, block_ids = r.block_ids }
     end,
   }
 

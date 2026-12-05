@@ -22,7 +22,8 @@ M.setup{ cli = a.cli or "homemade" }
 rex.action = real_action
 local want = { "homemade_open", "homemade_wake", "homemade_sleep", "homemade_new_vm", "homemade_new_sandbox", "homemade_link" }
 for _, n in ipairs(want) do assert(actions[n], "missing action " .. n) end
-local ctx = { session_id = rex.session_id, block_id = rex.block_id }
+-- nosession=1 runs the action the way the phone's session list does: no session.
+local ctx = a.nosession and {} or { session_id = rex.session_id, block_id = rex.block_id }
 if a.action == "list" then
   actions.homemade_open.run(ctx, {})
   for _, it in ipairs(shown or {}) do
