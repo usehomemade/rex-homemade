@@ -18,7 +18,7 @@ rex.ui.pick = function(o)
   return nil, "cancelled"
 end
 local M = dofile(a.plugin)
-M.setup{ cli = a.cli or "homemade" }
+M.setup{ cli = a.cli or "homemade", names = "plain" }
 rex.action = real_action
 local want = { "homemade_open", "homemade_wake", "homemade_sleep", "homemade_new_vm", "homemade_new_sandbox", "homemade_link" }
 for _, n in ipairs(want) do assert(actions[n], "missing action " .. n) end

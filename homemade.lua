@@ -3,6 +3,8 @@
 --   require("homemade").setup()                        -- defaults below
 --   require("homemade").setup{ cli = "homemade-next" } -- another CLI or a full path
 --   require("homemade").setup{ keys = { open = "cmd+shift+h" } }
+--   require("homemade").setup{ label = "Work Mac" }       -- name shown in titles
+--   require("homemade").setup{ names = "plain" }          -- homemade_open etc.
 --
 -- Every action runs the homemade CLI on the machine that runs your Rex server
 -- (your Mac). The plugin holds no token and makes no network calls of its own.
@@ -12,6 +14,8 @@ local M = {}
 M.defaults = {
   cli = "homemade",       -- the CLI's name or full path
   category = "Homemade",  -- the command palette group
+  label = nil,            -- this machine's name in titles; nil uses the host name
+  names = "unique",       -- "unique": homemade_<label>_open; "plain": homemade_open
   open_in = "tab",        -- "tab" or "split"
   orgs = nil,             -- list of team slugs to show; nil shows every team
   keys = {                -- false leaves an action unbound
@@ -30,15 +34,32 @@ local HOME = os.getenv("HOME") or ""
 local DIRS = { HOME .. "/.local/bin", "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin" }
 
 -- Runs in the new tab: wait until SSH answers (a waking VM refuses it for a
--- few seconds), then become the SSH session.
+-- few seconds), then become the SSH session. A refused key is not a waking
+-- VM, so that stops at once with the command that fixes it.
 local OPEN_SCRIPT = [==[
-cli=$1 id=$2 name=$3 n=0
-while ! "$cli" ssh "$id" -- true </dev/null >/dev/null 2>&1; do
+cli=$1 id=$2 name=$3 show=$4 host=$5 n=0
+err=$(mktemp "${TMPDIR:-/tmp}/homemade-open.XXXXXX") || exit 1
+trap 'rm -f "$err"; exit 1' HUP INT TERM
+while ! "$cli" ssh "$id" -- true </dev/null >/dev/null 2>"$err"; do
+  if grep -q 'Permission denied (publickey)' "$err"; then
+    rm -f "$err"
+    [ "$n" -gt 0 ] && printf '\n'
+    printf '%s refused the SSH login.\n' "$name"
+    printf 'This machine has no SSH key registered with Homemade. To add one, run:\n\n'
+    k=$HOME/.ssh
+    [ -f "$k/id_ed25519.pub" ] || [ -f "$k/id_ecdsa.pub" ] || [ -f "$k/id_rsa.pub" ] || printf '  ssh-keygen -t ed25519\n'
+    printf '  %s ssh-key add --label "%s"\n\n' "$show" "$host"
+    printf '(add --file <path> to pick another key)\n\n'
+    printf 'Press Enter to close this tab.'
+    read -r _
+    exit 1
+  fi
   n=$((n + 1))
   [ "$n" -eq 1 ] && printf 'Waiting for %s to be ready' "$name"
   if [ "$n" -gt 150 ]; then
     printf '\n%s did not answer for 5 minutes. The last try said:\n' "$name"
-    "$cli" ssh "$id" -- true </dev/null
+    cat "$err"
+    rm -f "$err"
     printf 'Press Enter to close this tab.'
     read -r _
     exit 1
@@ -46,6 +67,7 @@ while ! "$cli" ssh "$id" -- true </dev/null >/dev/null 2>&1; do
   printf '.'
   sleep 2
 done
+rm -f "$err"
 [ "$n" -gt 0 ] && printf '\n'
 exec "$cli" ssh "$id"
 ]==]
@@ -61,6 +83,29 @@ end
 -- palette rows are one line
 local function short(s) return (tostring(s or ""):gsub("%s+", " ")) end
 
+-- The name of the machine that runs this Rex server. On a Mac that is the
+-- name in Sharing settings; elsewhere the short host name.
+local function host_name()
+  local tries = {}
+  if is_file("/usr/sbin/scutil") then tries[#tries + 1] = { "/usr/sbin/scutil", "--get", "ComputerName" } end
+  tries[#tries + 1] = { "/bin/hostname", "-s" }
+  tries[#tries + 1] = { "/usr/bin/hostname", "-s" }
+  for _, cmd in ipairs(tries) do
+    if is_file(cmd[1]) then
+      local ok, r = pcall(rex.exec, cmd, { timeout = 5 })
+      local s = ok and r and r.ok and trim(r.stdout or "") or ""
+      if s ~= "" then return s end
+    end
+  end
+  return "this machine"
+end
+
+-- "Tunç's MBP" -> "tun_s_mbp": action names keep to a-z, 0-9 and _.
+local function slug(s)
+  local out = s:lower():gsub("[^a-z0-9]+", "_"):gsub("^_+", ""):gsub("_+$", "")
+  return out ~= "" and out or "host"
+end
+
 function M.setup(opts)
   opts = opts or {}
   local cfg = {}
@@ -72,6 +117,9 @@ function M.setup(opts)
     if opts.keys and opts.keys[name] ~= nil then keys[name] = opts.keys[name] end
   end
   local CAT = cfg.category
+  local LABEL = cfg.label or host_name()
+  local PREFIX = cfg.names == "plain" and "homemade_" or ("homemade_" .. slug(LABEL) .. "_")
+  local TITLE = "Homemade (" .. LABEL .. "): "
 
   local bin_cache
   local function bin()
@@ -267,7 +315,7 @@ function M.setup(opts)
     local block = {
       flavor = TERMINAL,
       label = m.name,
-      options = { shell = "none", command = { "/bin/sh", "-c", OPEN_SCRIPT, "homemade-open", bin(), m.id, m.name } },
+      options = { shell = "none", command = { "/bin/sh", "-c", OPEN_SCRIPT, "homemade-open", bin(), m.id, m.name, cfg.cli, LABEL } },
     }
     local layout = { block = block }
     local r, err
@@ -299,15 +347,15 @@ function M.setup(opts)
   end
 
   rex.action{
-    name = "homemade_open",
-    title = "Homemade: Open a VM",
+    name = PREFIX .. "open",
+    title = TITLE .. "Open a VM",
     description = "Pick a VM or sandbox, wake it if it sleeps, and open an SSH session to it.",
     category = CAT,
     keywords = "ssh vm sandbox connect terminal",
     args = { vm = "string?" },
     run = function(ctx, args)
       local m = args.vm and lookup(args.vm)
-        or pick_machine("Open a VM", machines(true), "you have no VMs yet. Create one with Homemade: New VM.")
+        or pick_machine("Open a VM", machines(true), "you have no VMs yet. Create one with the New VM action.")
       if not m then return end
       wake(m)
       local r = open_terminal(ctx, m)
@@ -316,8 +364,8 @@ function M.setup(opts)
   }
 
   rex.action{
-    name = "homemade_wake",
-    title = "Homemade: Wake a VM",
+    name = PREFIX .. "wake",
+    title = TITLE .. "Wake a VM",
     description = "Wake a sleeping VM and wait until it runs.",
     category = CAT,
     keywords = "start resume",
@@ -344,8 +392,8 @@ function M.setup(opts)
   }
 
   rex.action{
-    name = "homemade_sleep",
-    title = "Homemade: Sleep a VM",
+    name = PREFIX .. "sleep",
+    title = TITLE .. "Sleep a VM",
     description = "Put a running VM to sleep. It keeps its memory and disk.",
     category = CAT,
     keywords = "stop pause suspend",
@@ -365,8 +413,8 @@ function M.setup(opts)
   }
 
   rex.action{
-    name = "homemade_new_vm",
-    title = "Homemade: New VM",
+    name = PREFIX .. "new_vm",
+    title = TITLE .. "New VM",
     description = "Create a VM from one of your projects and open it.",
     category = CAT,
     keywords = "create",
@@ -396,8 +444,8 @@ function M.setup(opts)
   }
 
   rex.action{
-    name = "homemade_new_sandbox",
-    title = "Homemade: New Sandbox",
+    name = PREFIX .. "new_sandbox",
+    title = TITLE .. "New Sandbox",
     description = "Create a throwaway sandbox (deleted after an hour) and open it.",
     category = CAT,
     keywords = "create throwaway",
@@ -432,8 +480,8 @@ function M.setup(opts)
   }
 
   rex.action{
-    name = "homemade_link",
-    title = "Homemade: Add a VM to Rex",
+    name = PREFIX .. "link",
+    title = TITLE .. "Add a VM to Rex",
     description = "Add a VM to Rex's hosts on this Mac (homemade link rex).",
     category = CAT,
     keywords = "host link",
@@ -449,7 +497,7 @@ function M.setup(opts)
   }
 
   for name, key in pairs(keys) do
-    if key then rex.bind(key, "homemade_" .. name) end
+    if key then rex.bind(key, PREFIX .. name) end
   end
 end
 

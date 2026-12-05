@@ -16,7 +16,11 @@ rex config reload
 
 Open the command palette and type "Homemade".
 
+You also need an SSH key registered with Homemade on the machine that runs the plugin (`homemade ssh-key add`). Without one, Open a VM stops and shows the command to add it.
+
 ## Use
+
+Each title starts with "Homemade (<label>)", where the label is the name of the machine that runs the plugin, for example "Homemade (MBP): Open a VM".
 
 | Action | What it does |
 | --- | --- |
@@ -29,12 +33,15 @@ Open the command palette and type "Homemade".
 
 The list covers every team you belong to, with running VMs at the top.
 
-Scripts can skip the list by naming the VM:
+Scripts can skip the list by naming the VM. Action names include the label, so look yours up first:
 
 ```sh
-rex do homemade_open vm=abc123vmid
-rex do homemade_sleep vm=abc123vmid
+rex actions | grep homemade
+rex do homemade_mbp_open vm=abc123vmid
+rex do homemade_mbp_sleep vm=abc123vmid
 ```
+
+Set `names = "plain"` if your scripts should use the same names on every machine (`homemade_open`, `homemade_sleep` and so on).
 
 ## Configure
 
@@ -44,6 +51,8 @@ require("homemade").setup{
   open_in = "tab",       -- or "split", next to the pane you're in
   orgs = nil,            -- e.g. { "my-team" } to show only some teams
   category = "Homemade", -- the group name in the palette
+  label = nil,           -- name in titles and action names; nil uses the host name
+  names = "unique",      -- or "plain" for homemade_open, homemade_wake, ...
   keys = {               -- no keys are bound unless you set them
     open = "cmd+shift+h",
     wake = false,
@@ -57,13 +66,28 @@ require("homemade").setup{
 
 The Rex server on a Mac has a short PATH, so the plugin looks for the CLI in `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin` itself. If yours lives somewhere else, give the full path in `cli`.
 
+The default label is the Mac's name from Sharing settings (`scutil --get ComputerName`), or `hostname -s` on Linux. Action names use it in lowercase, with every other character turned into `_`: "Work Mac" gives `homemade_work_mac_open`.
+
 ## From your phone
 
 Rex runs this file on the Mac that runs your Rex server. When the iPhone app is connected to that Mac and you're in one of its sessions, the Homemade actions show up in the phone's palette too. The Mac runs the CLI and the SSH session, and the phone shows the tab. Nothing needs to be installed on the phone. If you run an action from the session list, outside any session, the plugin opens a new session named after the VM.
 
+The phone can connect to several Rex servers at once. Each server that runs this plugin shows its own Homemade actions, labeled with its name, so you can tell which machine will run them. Rex hides actions when two servers use the same names, so leave `names` at its default when more than one server runs the plugin.
+
+## A VM as an always-on Rex server
+
+You can run the plugin on a Homemade VM instead of your Mac, so the phone works while the Mac is off. Install the CLI there, sign in, and register an SSH key for that VM:
+
+```sh
+ssh-keygen -t ed25519
+homemade ssh-key add --label "$(hostname -s)"
+```
+
+`ssh-key add` uses `~/.ssh/id_ed25519.pub`, `id_ecdsa.pub` or `id_rsa.pub`. Add `--file <path>` to pick another key. Without a key, other VMs refuse its SSH login and Open a VM shows these commands.
+
 ## How it works
 
-Every action runs the `homemade` CLI with `rex.exec`. The plugin holds no token and makes no network calls of its own. "Open a VM" starts a small `/bin/sh` loop in the new tab that tries `homemade ssh <vm> -- true` every 2 seconds, then hands the tab over to `homemade ssh <vm>`.
+Every action runs the `homemade` CLI with `rex.exec`. The plugin holds no token and makes no network calls of its own. "Open a VM" starts a small `/bin/sh` loop in the new tab that tries `homemade ssh <vm> -- true` every 2 seconds, then hands the tab over to `homemade ssh <vm>`. If a try says "Permission denied (publickey)", the loop stops and shows how to add a key. After 5 minutes it stops and shows the last error.
 
 ## Limits
 
@@ -75,7 +99,7 @@ Every action runs the `homemade` CLI with `rex.exec`. The plugin holds no token 
 
 ## Check
 
-`test/check.sh` loads the plugin into a throwaway Rex config and checks that all six actions load. `test/smoke.lua` runs one action from a `rex do` script without the palette:
+`test/check.sh` loads the plugin into a throwaway Rex config and checks that all six actions load, with the right names and titles for the default, a custom label and `names = "plain"`. `test/smoke.lua` runs one action from a `rex do` script without the palette:
 
 ```sh
 test/check.sh
