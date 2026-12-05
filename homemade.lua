@@ -37,12 +37,44 @@ local DIRS = { HOME .. "/.local/bin", "/opt/homebrew/bin", "/usr/local/bin", "/u
 -- few seconds), then become the SSH session. A refused key is not a waking
 -- VM, so that stops at once with the command that fixes it.
 local OPEN_SCRIPT = [==[
-cli=$1 id=$2 name=$3 show=$4 host=$5 n=0
+cli=$1 id=$2 name=$3 show=$4 host=$5 n=0 start=$(date +%s)
 err=$(mktemp "${TMPDIR:-/tmp}/homemade-open.XXXXXX") || exit 1
 trap 'rm -f "$err"; exit 1' HUP INT TERM
+dot() {
+  n=$((n + 1))
+  [ "$n" -eq 1 ] && printf 'Waiting for %s to be ready' "$name"
+  printf '.'
+}
+late() { [ $(($(date +%s) - start)) -ge 300 ]; }
+stop() {
+  rm -f "$err"
+  printf 'Press Enter to close this tab.'
+  read -r _
+  exit 1
+}
+# The SSH route is written when the VM reaches "running". A try before that
+# gets a "not found" that the edge keeps for about a minute, so wait for
+# "running" first. The VM's state is the first "state" after "vm":{ in the
+# JSON (sandboxes answer vm get too). No state read: go on to the SSH tries.
+while :; do
+  state=$("$cli" vm get "$id" --json --no-input </dev/null 2>/dev/null | tr -d '\n' |
+    sed 's/.*"vm":{//' | grep -o '"state":"[^"]*"' | head -n 1 | sed 's/.*:"//; s/"$//')
+  case $state in
+    running|"") break ;;
+    stopped|failed)
+      [ "$n" -gt 0 ] && printf '\n'
+      printf '%s is %s. It cannot start from here.\n' "$name" "$state"
+      stop ;;
+  esac
+  if late; then
+    printf '\n%s was not running after 5 minutes. Its state is %s.\n' "$name" "$state"
+    stop
+  fi
+  dot
+  sleep 1
+done
 while ! "$cli" ssh "$id" -- true </dev/null >/dev/null 2>"$err"; do
   if grep -q 'Permission denied (publickey)' "$err"; then
-    rm -f "$err"
     [ "$n" -gt 0 ] && printf '\n'
     printf '%s refused the SSH login.\n' "$name"
     printf 'This machine has no SSH key registered with Homemade. To add one, run:\n\n'
@@ -50,21 +82,14 @@ while ! "$cli" ssh "$id" -- true </dev/null >/dev/null 2>"$err"; do
     [ -f "$k/id_ed25519.pub" ] || [ -f "$k/id_ecdsa.pub" ] || [ -f "$k/id_rsa.pub" ] || printf '  ssh-keygen -t ed25519\n'
     printf '  %s ssh-key add --label "%s"\n\n' "$show" "$host"
     printf '(add --file <path> to pick another key)\n\n'
-    printf 'Press Enter to close this tab.'
-    read -r _
-    exit 1
+    stop
   fi
-  n=$((n + 1))
-  [ "$n" -eq 1 ] && printf 'Waiting for %s to be ready' "$name"
-  if [ "$n" -gt 150 ]; then
+  if late; then
     printf '\n%s did not answer for 5 minutes. The last try said:\n' "$name"
     cat "$err"
-    rm -f "$err"
-    printf 'Press Enter to close this tab.'
-    read -r _
-    exit 1
+    stop
   fi
-  printf '.'
+  dot
   sleep 2
 done
 rm -f "$err"

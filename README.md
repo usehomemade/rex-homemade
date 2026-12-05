@@ -87,7 +87,7 @@ homemade ssh-key add --label "$(hostname -s)"
 
 ## How it works
 
-Every action runs the `homemade` CLI with `rex.exec`. The plugin holds no token and makes no network calls of its own. "Open a VM" starts a small `/bin/sh` loop in the new tab that tries `homemade ssh <vm> -- true` every 2 seconds, then hands the tab over to `homemade ssh <vm>`. If a try says "Permission denied (publickey)", the loop stops and shows how to add a key. After 5 minutes it stops and shows the last error.
+Every action runs the `homemade` CLI with `rex.exec`. The plugin holds no token and makes no network calls of its own. "Open a VM" starts a small `/bin/sh` loop in the new tab. It asks `homemade vm get` every second until the VM is running, because an SSH try before that fails for about a minute. Then it tries `homemade ssh <vm> -- true` every 2 seconds, then hands the tab over to `homemade ssh <vm>`. If a try says "Permission denied (publickey)", the loop stops and shows how to add a key. After 5 minutes it stops and shows the last error.
 
 ## Limits
 
