@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" width="960" height="420" role="img" aria-label="Rex on your iPhone connects over Tailscale to a Rex server, your Mac or an always-on Homemade VM, and its Homemade plugin opens SSH sessions into your VMs.">
+<style>text{font-family:-apple-system,BlinkMacSystemFont,&quot;Segoe UI&quot;,system-ui,sans-serif;fill:#1d1d1d} .m{fill:#5e5e5e} .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace} .w{fill:#ffffff} .r{fill:#d20212}</style>
+<rect width="960" height="420" fill="#f3f3f3"/>
+<rect x="40.5" y="150.5" width="220" height="120" rx="13" fill="#ffffff" stroke="#e0e0e0"/>
+<text x="64" y="192" font-size="18" font-weight="600">Rex on your iPhone</text>
+<text x="64" y="218" font-size="14" class="m">You tap Open a VM</text>
+<path d="M260 210 L340 210" stroke="#b8b8b8" stroke-width="2" fill="none"/>
+<text x="300" y="198" font-size="12" text-anchor="middle" class="mono m">Tailscale</text>
+<rect x="340.5" y="80.5" width="260" height="260" rx="13" fill="#ffffff" stroke="#e0e0e0"/>
+<text x="364" y="114" font-size="18" font-weight="600">Rex server</text>
+<text x="364" y="138" font-size="14" class="m">runs the Homemade plugin</text>
+<rect x="364" y="158" width="212" height="72" rx="9" fill="#ededed"/><text x="380" y="188" font-size="15">your Mac</text><text x="380" y="212" font-size="13" class="m">on, awake, Rex running</text>
+<rect x="364" y="244" width="212" height="72" rx="9" fill="#ededed"/><text x="380" y="274" font-size="15">or an always-on VM</text><text x="380" y="298" font-size="13" class="m">works while the Mac is off</text>
+<path d="M600 210 C 640 210 640 98 680 98" stroke="#b8b8b8" stroke-width="2" fill="none"/>
+<rect x="680.5" y="60.5" width="240" height="76" rx="13" fill="#ffffff" stroke="#e0e0e0"/>
+<text x="704" y="92" font-size="17" font-weight="600">shop-checkout</text><text x="704" y="116" font-size="14" class="m">SSH session in a new tab</text>
+<path d="M600 210 C 640 210 640 210 680 210" stroke="#b8b8b8" stroke-width="2" fill="none"/>
+<rect x="680.5" y="172.5" width="240" height="76" rx="13" fill="#ffffff" stroke="#e0e0e0"/>
+<text x="704" y="204" font-size="17" font-weight="600">dark-mode</text><text x="704" y="228" font-size="14" class="m">asleep, wakes first</text>
+<path d="M600 210 C 640 210 640 322 680 322" stroke="#b8b8b8" stroke-width="2" fill="none"/>
+<rect x="680.5" y="284.5" width="240" height="76" rx="13" fill="#ffffff" stroke="#e0e0e0"/>
+<text x="704" y="316" font-size="17" font-weight="600">New Sandbox</text><text x="704" y="340" font-size="14" class="m">gone after an hour</text>
+<text x="40" y="392" font-size="14" class="m">If the Mac sleeps, the SSH sessions it opened end. Your VMs keep running.</text>
+</svg>
